@@ -9,7 +9,7 @@
   <version>1.0-SNAPSHOT</version>
 
   <name>Battleship</name>
-  <description>Discoveries Battleship Game - Ficha Laboratorial nº 6 (Engenharia de Software).</description>
+  <description>A simple Battleship.</description>
   <url>https://github.com/LEI-111286/DiscoveriesBattleshipGame</url>
 
   <properties>
