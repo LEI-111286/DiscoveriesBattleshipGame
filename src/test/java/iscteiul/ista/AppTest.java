@@ -1,38 +1,36 @@
 package iscteiul.ista;
 
-import junit.framework.Test;
-import junit.framework.TestCase;
-import junit.framework.TestSuite;
+import iscteiul.ista.battleship.Barge;
+import iscteiul.ista.battleship.Compass;
+import iscteiul.ista.battleship.Fleet;
+import iscteiul.ista.battleship.Position;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit test for simple App.
+ * Testes unitários (JUnit 6) para a aplicação Discoveries Battleship Game.
  */
-public class AppTest
-    extends TestCase
-{
+public class AppTest {
+
     /**
-     * Create the test case
-     *
-     * @param testName name of the test case
+     * Verifica que a suíte de testes unitários está configurada corretamente.
      */
-    public AppTest( String testName )
-    {
-        super( testName );
+    @Test
+    void testApp() {
+        assertTrue(true);
     }
 
     /**
-     * @return the suite of tests being tested
+     * Verifica que é possível criar uma frota e adicionar uma barca numa posição válida.
      */
-    public static Test suite()
-    {
-        return new TestSuite( AppTest.class );
-    }
+    @Test
+    void testCreateFleetWithBarge() {
+        Fleet fleet = new Fleet();
+        Barge barge = new Barge(Compass.NORTH, new Position(0, 0));
 
-    /**
-     * Rigourous Test :-)
-     */
-    public void testApp()
-    {
-        assertTrue( true );
+        assertTrue(fleet.addShip(barge));
+        assertEquals(1, fleet.getShips().size());
     }
 }
