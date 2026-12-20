@@ -13,7 +13,7 @@ name: Complete CI/CD Pipeline (123275)
 
 on:
   push:
-    branches: [main, pipeline-123275]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
