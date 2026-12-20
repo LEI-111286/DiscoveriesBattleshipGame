@@ -1,0 +1,139 @@
+﻿# Ficha 6, passo F.2: pipeline completa de CI/CD (LEI-123275).
+#
+# Corre a cada push para o ramo main e executa, por esta ordem:
+#   1. build      -> checkout, verificação de dependências, compilação e testes unitários
+#   2. quality    -> análise no SonarQube Cloud e espera pelo Quality Gate
+#   3. docker     -> construção e publicação da imagem no Docker Hub
+#   4. docs       -> geração do site Maven + Javadoc e publicação no GitHub Pages
+#
+# Cada fase só arranca se a anterior terminar com sucesso (needs).
+# Secrets já existentes no repositório: SONAR_TOKEN, DOCKERHUB_USERNAME, DOCKERHUB_TOKEN.
+# As actions estão fixadas pelo SHA do commit, para não dependerem de tags que se podem mover.
+name: Complete CI/CD Pipeline (123275)
+
+on:
+  push:
+    branches: [main, pipeline-123275]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: '17'
+  IMAGE_NAME: battleship-game
+
+jobs:
+  build:
+    name: 1. Dependências, compilação e testes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Instalar o JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Verificar dependências
+        run: mvn -B dependency:resolve dependency:tree
+
+      - name: Compilar o projeto
+        run: mvn -B clean compile
+
+      - name: Executar os testes unitários
+        run: mvn -B test
+
+  quality:
+    name: 2. Quality Gate (SonarQube Cloud)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código (histórico completo)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Instalar o JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Analisar e esperar pelo Quality Gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: >
+          mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar
+          -Dsonar.host.url=https://sonarcloud.io
+          -Dsonar.qualitygate.wait=true
+
+  docker:
+    name: 3. Imagem Docker no Docker Hub
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Preparar o Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Iniciar sessão no Docker Hub
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Construir e publicar a imagem
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+  docs:
+    name: 4. Documentação no GitHub Pages
+    needs: docker
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Instalar o JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Gerar o site Maven e o Javadoc na pasta docs
+        run: mvn -B site javadoc:javadoc
+
+      - name: Configurar o GitHub Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
+
+      - name: Carregar a pasta docs
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: docs
+
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
